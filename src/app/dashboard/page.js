@@ -7,7 +7,6 @@ import {
   CurrencyDollarIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import axios from "axios";
 import { useEffect, useState } from "react";
 
 export default function Home() {
