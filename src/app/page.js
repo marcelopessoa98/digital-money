@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import Link from "next/link";
 import {
   CurrencyDollarIcon,
@@ -10,40 +10,65 @@ import {
   LockKeyIcon,
 } from "@phosphor-icons/react";
 import { redirect } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import instance from "@/lib/api";
+import ThemeProvider, { ThemeContext } from "@/context/theme";
+import { Switch } from "antd";
+
+const loginSchema = z.object({
+  email: z
+    .string()
+    .min(1, "E-mail é obrigatório")
+    .pipe(z.email("Informe um e-mail válido")),
+  password: z
+    .string()
+    .min(1, "Senha é obrigatória")
+    .min(6, "A senha deve ter no mínimo 6 caracteres"),
+});
 
 export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
 
-  function handleUpdateEmail(event) {
-    setEmail(event.target.value);
-  }
+  const onChange = (checked) => {
+    console.log(`switch to ${checked}`);
+  };
 
-  function handleUpdatePassword(event) {
-    setPassword(event.target.value);
-  }
+  const { theme, toggleTheme } = useContext(ThemeContext);
 
-  async function handleSubmit() {
-    event.preventDefault();
-    if (!email || !password) {
-      alert("Preencha os campos de email e senha.");
-      return;
-    }
+  console.log(theme);
 
-    await instance({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+    mode: "onTouched",
+  });
+
+  async function onSubmit(data) {
+    const users = await instance({
       url: "users",
-      method: "get",
+      method: "GET",
     });
 
+    console.log(users.data, data);
+
     return;
-    
+
     redirect("/dashboard");
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div
+      className={
+        "min-h-screen transition-all duration-300 " +
+        (theme == "dark" ? "bg-black" : "bg-background")
+      }
+    >
       {/* Header */}
       <header className="bg-purple">
         <div className="max-w-280 mx-auto pt-8 px-4 pb-48 flex items-center justify-between">
@@ -55,12 +80,15 @@ export default function Login() {
               Digital Money
             </span>
           </div>
+
+          <Switch defaultChecked onChange={toggleTheme} />
         </div>
       </header>
 
       <main className="w-full h-full flex justify-center items-center">
         <form
-          onSubmit={handleSubmit}
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
           className="w-96 bg-white -mt-40 drop-shadow-2xl rounded p-8 space-y-6"
         >
           <div className="space-y-1">
@@ -73,26 +101,51 @@ export default function Login() {
           </div>
 
           <div className="space-y-4">
-            <div className="flex items-center gap-3 bg-input-bg outline-input-border outline rounded p-4">
-              <EnvelopeSimpleIcon size={24} color="#969CB3" />
-              <input
-                className="w-full outline-0"
-                type="email"
-                placeholder="E-mail"
-                value={email}
-                onChange={(event) => handleUpdateEmail(event)}
-              />
+            <div>
+              <div
+                className={`flex items-center gap-3 bg-input-bg outline rounded p-4 ${
+                  errors.email ? "outline-red-500" : "outline-input-border"
+                }`}
+              >
+                <EnvelopeSimpleIcon size={24} color="#969CB3" />
+                <input
+                  {...register("email")}
+                  className="w-full outline-0"
+                  type="email"
+                  id="email"
+                  placeholder="E-mail"
+                  aria-invalid={errors.email ? "true" : "false"}
+                  aria-describedby={errors.email ? "email-error" : undefined}
+                />
+              </div>
+              {errors.email && (
+                <p
+                  id="email-error"
+                  role="alert"
+                  className="text-red-500 text-sm mt-1"
+                >
+                  {errors.email.message}
+                </p>
+              )}
             </div>
 
             <div>
-              <div className="flex items-center gap-3 bg-input-bg outline-input-border outline rounded p-4">
+              <div
+                className={`flex items-center gap-3 bg-input-bg outline rounded p-4 ${
+                  errors.password ? "outline-red-500" : "outline-input-border"
+                }`}
+              >
                 <LockKeyIcon color="#969CB3" size={24} />
                 <input
+                  {...register("password")}
                   className="w-full outline-0"
+                  id="password"
                   type={showPassword ? "text" : "password"}
                   placeholder="Senha"
-                  value={password}
-                  onChange={(event) => handleUpdatePassword(event)}
+                  aria-invalid={errors.password ? "true" : "false"}
+                  aria-describedby={
+                    errors.password ? "password-error" : undefined
+                  }
                 />
                 <button
                   type="button"
@@ -107,6 +160,15 @@ export default function Login() {
                   )}
                 </button>
               </div>
+              {errors.password && (
+                <p
+                  id="password-error"
+                  role="alert"
+                  className="text-red-500 text-sm mt-1"
+                >
+                  {errors.password.message}
+                </p>
+              )}
               <div className="flex justify-end mt-2">
                 <Link
                   href="/forgot-password"
@@ -120,9 +182,10 @@ export default function Login() {
 
           <button
             type="submit"
-            className="w-full bg-green hover:bg-green-light transition-colors text-white font-semibold rounded py-4 cursor-pointer"
+            disabled={isSubmitting}
+            className="w-full bg-green hover:bg-green-light transition-colors text-white font-semibold rounded py-4 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Entrar
+            {isSubmitting ? "Entrando..." : "Entrar"}
           </button>
 
           <p className="text-center text-text-body text-sm">
